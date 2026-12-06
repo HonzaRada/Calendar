@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widget_description"
     android:initialLayout="@layout/calendar_widget"
+    android:previewImage="@drawable/calendar_widget_preview"
+    android:previewLayout="@layout/calendar_widget_preview"
     android:minWidth="180dp"
     android:minHeight="112dp"
     android:minResizeWidth="152dp"

@@ -23,10 +23,13 @@
     <string name="select_date">Select date</string>
     <string name="event_start">Start</string>
     <string name="event_end">End</string>
-    <string name="time_format" translatable="false">HH:mm</string>
-    <string name="invalid_times">Enter times as HH:mm. The end must be after the start on the same day.</string>
+    <string name="event_time_hours">Hours</string>
+    <string name="event_time_minutes">Minutes</string>
+    <string name="event_time_confirm">Set time</string>
+    <string name="invalid_times">The end must be after the start on the same day.</string>
     <string name="event_calendar">Calendar</string>
     <string name="event_sticker">Sticker</string>
+    <string name="custom_emoji">Custom emoji</string>
     <string name="no_sticker">None</string>
     <string name="delete_event">Delete event?</string>
     <string name="delete_event_message">The event will be removed from the calendar.</string>
@@ -58,17 +61,34 @@
     <string name="sync_unauthorized">The server rejected the secret key.</string>
     <string name="sync_invalid_response">The sync server returned an unexpected response.</string>
     <string name="sync_invalid_settings">Enter a valid server address and a secret key of at least 32 characters.</string>
-    <string name="pin_widget">Add home screen widget</string>
+    <string name="pin_widget">Add today’s overview widget</string>
+    <string name="pin_timeline_widget">Add day timeline widget</string>
     <string name="widget_launcher_hint">Open the widget picker from your home screen and select My calendar.</string>
+    <string name="widget_summary_name">Today’s overview</string>
     <string name="widget_description">Today’s events and note</string>
+    <string name="widget_timeline_name">Day timeline</string>
+    <string name="widget_timeline_description">Scroll through today’s schedule hour by hour</string>
     <string name="widget_date">Today · %1$s</string>
     <string name="widget_no_events">No events today</string>
+    <string name="widget_preview_day">Today</string>
+    <string name="widget_preview_time_09" translatable="false">09:00</string>
+    <string name="widget_preview_time_10" translatable="false">10:00</string>
+    <string name="widget_preview_time_11" translatable="false">11:00</string>
+    <string name="widget_preview_agenda">09:00  🌷 Coffee\n11:30  📚 Study</string>
+    <string name="widget_preview_note">Bring a notebook</string>
+    <string name="widget_preview_hour_coffee">09:00–09:30  🌷 Coffee</string>
+    <string name="widget_preview_hour_study">11:30–12:30  📚 Study</string>
+    <plurals name="widget_more_events">
+        <item quantity="one">+%d more event</item>
+        <item quantity="other">+%d more events</item>
+    </plurals>
     <string name="back">Back</string>
     <string name="theme_title">App theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_pink_cloud">Pink Cloud</string>
+    <string name="theme_pink_storm">Pink Storm</string>
     <string name="calendar_color_wheel">Color wheel</string>
     <string name="calendar_color_brightness">Brightness</string>
     <string name="calendar_color_hex">Hex color</string>

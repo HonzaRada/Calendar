@@ -17,7 +17,8 @@ internal enum class AppThemeMode(val label: Int) {
     SYSTEM(R.string.theme_system),
     LIGHT(R.string.theme_light),
     DARK(R.string.theme_dark),
-    PINK_CLOUD(R.string.theme_pink_cloud)
+    PINK_CLOUD(R.string.theme_pink_cloud),
+    PINK_STORM(R.string.theme_pink_storm)
 }
 
 internal data class CalendarGroup(
@@ -98,15 +99,6 @@ internal fun LocalDate.weekStart(): LocalDate = with(TemporalAdjusters.previousO
 
 internal fun clockText(minutes: Int): String =
     String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
-
-internal fun parseClock(text: String): Int? {
-    val parts = text.trim().split(":")
-    if (parts.size != 2 || parts[0].length !in 1..2 || parts[1].length != 2) return null
-    if (parts.any { part -> part.any { !it.isDigit() } }) return null
-    val hour = parts[0].toIntOrNull() ?: return null
-    val minute = parts[1].toIntOrNull() ?: return null
-    return if (hour in 0..23 && minute in 0..59 || hour == 24 && minute == 0) hour * 60 + minute else null
-}
 
 internal fun CalendarEvent.toJson(): JSONObject = JSONObject()
     .put("date", date.toString()).put("start", start).put("end", end)

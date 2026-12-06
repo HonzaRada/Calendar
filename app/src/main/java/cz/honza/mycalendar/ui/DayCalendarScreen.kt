@@ -65,6 +65,7 @@ import cz.honza.mycalendar.data.CalendarRepository
 import cz.honza.mycalendar.data.weekStart
 import cz.honza.mycalendar.reminders.EventReminders
 import cz.honza.mycalendar.widget.CalendarWidget
+import cz.honza.mycalendar.widget.TimelineWidget
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -121,6 +122,11 @@ internal fun CalendarScreen(
                 onSync = { settingsPage = "sync" },
                 onWidget = {
                     if (!CalendarWidget.requestPin(context)) {
+                        Toast.makeText(context, R.string.widget_launcher_hint, Toast.LENGTH_LONG).show()
+                    }
+                },
+                onTimelineWidget = {
+                    if (!CalendarWidget.requestPin(context, TimelineWidget::class.java)) {
                         Toast.makeText(context, R.string.widget_launcher_hint, Toast.LENGTH_LONG).show()
                     }
                 }

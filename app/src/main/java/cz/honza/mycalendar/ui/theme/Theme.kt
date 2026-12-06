@@ -1,7 +1,6 @@
 package cz.honza.mycalendar.ui.theme
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -12,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
+import cz.honza.mycalendar.data.AppThemeMode
 import cz.honza.mycalendar.data.CalendarColor
 import cz.honza.mycalendar.data.CalendarGroup
 
@@ -19,26 +19,27 @@ private val DarkColorScheme = darkColorScheme()
 private val LightColorScheme = lightColorScheme()
 
 @Composable
-fun MyCalendarTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    pinkCloud: Boolean = false,
+internal fun MyCalendarTheme(
+    themeMode: AppThemeMode,
+    darkTheme: Boolean,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
-        pinkCloud -> pinkCloudColorScheme()
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        themeMode == AppThemeMode.PINK_CLOUD -> pinkCloudColorScheme()
+        themeMode == AppThemeMode.PINK_STORM -> pinkStormColorScheme()
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    val usesPinkStyle = themeMode == AppThemeMode.PINK_CLOUD || themeMode == AppThemeMode.PINK_STORM
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = if (pinkCloud) PinkCloudTypography else Typography,
-        shapes = if (pinkCloud) PinkCloudShapes else MaterialTheme.shapes,
+        typography = if (usesPinkStyle) PinkCloudTypography else Typography,
+        shapes = if (usesPinkStyle) PinkCloudShapes else MaterialTheme.shapes,
         content = content
     )
 }

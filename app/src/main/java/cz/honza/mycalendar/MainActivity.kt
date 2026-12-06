@@ -53,9 +53,9 @@ class MainActivity : ComponentActivity() {
             val dark = when (theme) {
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
                 AppThemeMode.LIGHT, AppThemeMode.PINK_CLOUD -> false
-                AppThemeMode.DARK -> true
+                AppThemeMode.DARK, AppThemeMode.PINK_STORM -> true
             }
-            MyCalendarTheme(darkTheme = dark, pinkCloud = theme == AppThemeMode.PINK_CLOUD) {
+            MyCalendarTheme(themeMode = theme, darkTheme = dark) {
                 val surface = MaterialTheme.colorScheme.surface.toArgb()
                 LaunchedEffect(dark, surface) {
                     enableEdgeToEdge(

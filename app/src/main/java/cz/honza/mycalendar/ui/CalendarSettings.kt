@@ -104,7 +104,8 @@ internal fun CalendarSettings(
     onDismiss: () -> Unit,
     onEditGroup: (String?) -> Unit,
     onSync: () -> Unit,
-    onWidget: () -> Unit
+    onWidget: () -> Unit,
+    onTimelineWidget: () -> Unit
 ) {
     val theme by repository.themeMode.collectAsState()
     val context = LocalContext.current
@@ -145,6 +146,7 @@ internal fun CalendarSettings(
         HorizontalDivider()
         TextButton(onClick = onSync) { Text(stringResource(R.string.sync_title)) }
         TextButton(onClick = onWidget) { Text(stringResource(R.string.pin_widget)) }
+        TextButton(onClick = onTimelineWidget) { Text(stringResource(R.string.pin_timeline_widget)) }
     }
 }
 

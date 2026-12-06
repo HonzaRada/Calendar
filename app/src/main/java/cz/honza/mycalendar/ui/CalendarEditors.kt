@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -22,11 +21,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cz.honza.mycalendar.R
 import cz.honza.mycalendar.data.CalendarColor
@@ -45,7 +47,6 @@ import cz.honza.mycalendar.data.CalendarGroup
 import cz.honza.mycalendar.data.RepeatRule
 import cz.honza.mycalendar.data.clockText
 import cz.honza.mycalendar.data.eventStickers
-import cz.honza.mycalendar.data.parseClock
 import cz.honza.mycalendar.data.reminderOffsets
 import cz.honza.mycalendar.ui.theme.forCalendar
 import java.time.LocalDate
@@ -53,6 +54,15 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
+import kotlin.math.roundToInt
+
+private enum class EventTimeField(val label: Int, val lastHour: Int) {
+    START(R.string.event_start, 23),
+    END(R.string.event_end, 24)
+}
+
+private const val MINUTE_INTERVAL = 5
+private const val LAST_MINUTE_TICK = 11
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,8 +78,8 @@ internal fun EventEditor(
 ) {
     var title by rememberSaveable { mutableStateOf(event?.title.orEmpty()) }
     var day by rememberSaveable { mutableLongStateOf((event?.date ?: defaultDate).toEpochDay()) }
-    var start by rememberSaveable { mutableStateOf(clockText(event?.start ?: defaultStart)) }
-    var end by rememberSaveable { mutableStateOf(clockText(event?.end ?: (defaultStart + 60).coerceAtMost(1440))) }
+    var start by rememberSaveable { mutableIntStateOf(event?.start ?: defaultStart) }
+    var end by rememberSaveable { mutableIntStateOf(event?.end ?: (defaultStart + 60).coerceAtMost(1440)) }
     var groupId by rememberSaveable { mutableStateOf(event?.groupId ?: "other") }
     var sticker by rememberSaveable { mutableStateOf(event?.sticker.orEmpty()) }
     var repeat by rememberSaveable { mutableStateOf(event?.repeat ?: RepeatRule.NONE) }
@@ -77,13 +87,29 @@ internal fun EventEditor(
     var submitted by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
+    var timeField by rememberSaveable { mutableStateOf<EventTimeField?>(null) }
+    val scrollState = rememberScrollState()
     val group = groups.firstOrNull { it.id == groupId } ?: groups.first { it.id == "other" }
     val date = LocalDate.ofEpochDay(day)
     val locale = LocalConfiguration.current.locales[0]
     val formattedDate = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
-    val startMinute = parseClock(start)?.takeIf { it < 1440 }
-    val endMinute = parseClock(end)
-    val validTimes = startMinute != null && endMinute != null && endMinute > startMinute
+    val validTimes = end > start
+
+    timeField?.let { field ->
+        EventTimeDialog(
+            field = field,
+            time = if (field == EventTimeField.START) start else end,
+            onDismiss = { timeField = null },
+            onConfirm = {
+                when (field) {
+                    EventTimeField.START -> start = it
+                    EventTimeField.END -> end = it
+                }
+                timeField = null
+            }
+        )
+        return
+    }
 
     if (showDatePicker) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = day * 86_400_000L)
@@ -113,7 +139,7 @@ internal fun EventEditor(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (event == null) R.string.new_event else R.string.edit_event)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(scrollState), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     title, { title = it }, Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.event_name)) },
@@ -123,8 +149,12 @@ internal fun EventEditor(
                     Text(stringResource(R.string.event_date, formattedDate))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TimeField(start, { start = it }, R.string.event_start, submitted && startMinute == null, Modifier.weight(1f))
-                    TimeField(end, { end = it }, R.string.event_end, submitted && !validTimes, Modifier.weight(1f))
+                    EventTimeButton(EventTimeField.START, start, Modifier.weight(1f)) {
+                        timeField = EventTimeField.START
+                    }
+                    EventTimeButton(EventTimeField.END, end, Modifier.weight(1f)) {
+                        timeField = EventTimeField.END
+                    }
                 }
                 if (submitted && !validTimes) {
                     Text(stringResource(R.string.invalid_times), color = MaterialTheme.colorScheme.error,
@@ -166,13 +196,18 @@ internal fun EventEditor(
                         )
                     }
                 }
+                OutlinedTextField(
+                    sticker, { sticker = it }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.custom_emoji)) },
+                    singleLine = true
+                )
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 submitted = true
-                if (title.isNotBlank() && startMinute != null && endMinute != null && validTimes) {
-                    onSave(CalendarEvent(id, date, startMinute, endMinute, title.trim(), group.id, sticker,
+                if (title.isNotBlank() && validTimes) {
+                    onSave(CalendarEvent(id, date, start, end, title.trim(), group.id, sticker.trim(),
                         repeat, reminders.sorted(), event?.zone ?: ZoneId.systemDefault().id))
                 }
             }) { Text(stringResource(R.string.save)) }
@@ -205,13 +240,63 @@ private fun RepeatSelector(repeat: RepeatRule, onChange: (RepeatRule) -> Unit) {
 }
 
 @Composable
-private fun TimeField(value: String, onChange: (String) -> Unit, label: Int, invalid: Boolean, modifier: Modifier) {
-    OutlinedTextField(
-        value, onChange, modifier,
-        label = { Text(stringResource(label)) },
-        placeholder = { Text(stringResource(R.string.time_format)) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        singleLine = true, isError = invalid
+private fun EventTimeButton(field: EventTimeField, time: Int, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(field.label), style = MaterialTheme.typography.labelMedium)
+            Text(clockText(time), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun EventTimeDialog(field: EventTimeField, time: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var draft by rememberSaveable { mutableIntStateOf(time) }
+    val hour = draft / 60
+    val minuteTick = ((draft % 60) / MINUTE_INTERVAL.toFloat()).roundToInt().coerceAtMost(LAST_MINUTE_TICK)
+    val hoursLabel = stringResource(R.string.event_time_hours)
+    val minutesLabel = stringResource(R.string.event_time_minutes)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(field.label)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    clockText(draft),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(hoursLabel, style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = hour.toFloat(),
+                    onValueChange = { value ->
+                        val selectedHour = value.roundToInt()
+                        val minute = if (selectedHour == 24) 0 else minuteTick * MINUTE_INTERVAL
+                        draft = selectedHour * 60 + minute
+                    },
+                    valueRange = 0f..field.lastHour.toFloat(),
+                    steps = field.lastHour - 1,
+                    modifier = Modifier.semantics { contentDescription = hoursLabel }
+                )
+                Text(minutesLabel, style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = (minuteTick * MINUTE_INTERVAL).toFloat(),
+                    onValueChange = { draft = hour * 60 + it.roundToInt() },
+                    valueRange = 0f..(LAST_MINUTE_TICK * MINUTE_INTERVAL).toFloat(),
+                    steps = LAST_MINUTE_TICK - 1,
+                    enabled = hour < 24,
+                    modifier = Modifier.semantics { contentDescription = minutesLabel }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(draft) }) { Text(stringResource(R.string.event_time_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
