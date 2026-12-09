@@ -29,6 +29,7 @@ internal class CalendarRepository(private val context: Application) {
     private val preferences = context.getSharedPreferences("calendar_records", Context.MODE_PRIVATE)
     private val settings = context.getSharedPreferences("sync_credentials", Context.MODE_PRIVATE)
     private val appearance = context.getSharedPreferences("calendar_appearance", Context.MODE_PRIVATE)
+    private val cyclePreferences = context.getSharedPreferences("calendar_cycle", Context.MODE_PRIVATE)
     private val syncLock = Mutex()
     private val records = preferences.all.mapNotNull { (id, raw) ->
         if (!id.contains('/') || raw !is String) return@mapNotNull null
@@ -47,6 +48,7 @@ internal class CalendarRepository(private val context: Application) {
     private val _themeMode = MutableStateFlow(
         AppThemeMode.entries.firstOrNull { it.name == appearance.getString("theme", null) } ?: AppThemeMode.SYSTEM
     )
+    private val _cycle = MutableStateFlow(CycleTracking(readCycleDates("starts"), readCycleDates("ends")))
 
     init {
         if (!preferences.getBoolean("imported_day_notes", false)) {
@@ -72,6 +74,24 @@ internal class CalendarRepository(private val context: Application) {
     val connection = _connection.asStateFlow()
     val status = _status.asStateFlow()
     val themeMode = _themeMode.asStateFlow()
+    val cycle = _cycle.asStateFlow()
+
+    private fun readCycleDates(key: String) = cyclePreferences.getStringSet(key, emptySet()).orEmpty()
+        .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.toSet()
+
+    @Synchronized
+    fun setCycleMarkers(date: LocalDate, start: Boolean, end: Boolean) {
+        val current = _cycle.value
+        val updated = CycleTracking(
+            if (start) current.starts + date else current.starts - date,
+            if (end) current.ends + date else current.ends - date
+        )
+        cyclePreferences.edit {
+            putStringSet("starts", updated.starts.mapTo(mutableSetOf(), LocalDate::toString))
+            putStringSet("ends", updated.ends.mapTo(mutableSetOf(), LocalDate::toString))
+        }
+        _cycle.value = updated
+    }
 
     fun setThemeMode(mode: AppThemeMode) {
         appearance.edit { putString("theme", mode.name) }

@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import cz.honza.mycalendar.MainActivity
 import cz.honza.mycalendar.R
+import cz.honza.mycalendar.data.ALL_DAY_REMINDER_MINUTE
 import cz.honza.mycalendar.data.CalendarEvent
 import cz.honza.mycalendar.data.CalendarRepository
 import cz.honza.mycalendar.data.clockText
@@ -72,13 +73,15 @@ internal object EventReminders {
         for (event in events) {
             val zone = event.zone?.let(ZoneId::of) ?: ZoneId.systemDefault()
             val firstDay = now.atZone(zone).toLocalDate().minusDays(1)
+            val reminderStart = if (event.allDay) ALL_DAY_REMINDER_MINUTE else event.start
+            val occurrenceEnd = if (event.allDay) 1440 else event.end
             for (lead in event.reminders) {
                 var day = event.firstOccurrenceOnOrAfter(firstDay)
                 while (day != null) {
-                    val starts = day.atStartOfDay().plusMinutes(event.start.toLong()).atZone(zone).toInstant()
-                    val ends = day.atStartOfDay().plusMinutes(event.end.toLong()).atZone(zone).toInstant()
+                    val starts = day.atStartOfDay().plusMinutes(reminderStart.toLong()).atZone(zone).toInstant()
+                    val ends = day.atStartOfDay().plusMinutes(occurrenceEnd.toLong()).atZone(zone).toInstant()
                     val due = starts.minusSeconds(lead * 60L)
-                    val tag = "${event.id}:$day:${event.start}:$lead"
+                    val tag = "${event.id}:$day:${if (event.allDay) "all-day" else event.start}:$lead"
                     val expires = maxOf(ends, starts.plusSeconds(60))
                     val relevantUntil = if (alarmDelivery) expires.plusSeconds(3600) else expires
                     if (now < relevantUntil && tag !in delivered) {
@@ -128,10 +131,11 @@ internal object EventReminders {
             .putExtra(EXTRA_DATE, day.toEpochDay())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val intent = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE)
+        val whenText = if (event.allDay) context.getString(R.string.event_all_day) else clockText(event.start)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_calendar_notification)
             .setContentTitle(event.displayTitle)
-            .setContentText(context.getString(R.string.reminder_notification_time, date, clockText(event.start)))
+            .setContentText(context.getString(R.string.reminder_notification_time, date, whenText))
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)

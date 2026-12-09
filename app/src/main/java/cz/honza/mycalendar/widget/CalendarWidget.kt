@@ -34,6 +34,8 @@ internal class CalendarWidget : AppWidgetProvider() {
             }
             val timelineIds = manager.getAppWidgetIds(ComponentName(context, TimelineWidget::class.java))
             if (timelineIds.isNotEmpty()) TimelineWidget.update(context, manager, timelineIds, data)
+            val monthIds = manager.getAppWidgetIds(ComponentName(context, MonthWidget::class.java))
+            if (monthIds.isNotEmpty()) MonthWidget.update(context, manager, monthIds, data)
         }
 
         fun requestPin(
@@ -61,7 +63,10 @@ internal class CalendarWidget : AppWidgetProvider() {
             val date = LocalDate.now()
             val events = data.eventsOn(date)
             val agenda = if (events.isEmpty()) context.getString(R.string.widget_no_events) else {
-                events.take(3).joinToString("\n") { "${clockText(it.start)}  ${it.displayTitle}" }
+                events.take(3).joinToString("\n") {
+                    val time = if (it.allDay) context.getString(R.string.event_all_day) else clockText(it.start)
+                    "$time  ${it.displayTitle}"
+                }
             }
             val note = data.notes[date].orEmpty().lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
             return RemoteViews(context.packageName, R.layout.calendar_widget).apply {

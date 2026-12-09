@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -40,6 +43,8 @@ import androidx.compose.ui.unit.max
 import cz.honza.mycalendar.R
 import cz.honza.mycalendar.data.CalendarData
 import cz.honza.mycalendar.data.CalendarEvent
+import cz.honza.mycalendar.data.CycleStatus
+import cz.honza.mycalendar.data.CycleTracking
 import cz.honza.mycalendar.data.clockText
 import cz.honza.mycalendar.ui.theme.forCalendar
 import java.time.LocalDate
@@ -51,6 +56,7 @@ internal fun HourlySchedule(
     dates: List<LocalDate>,
     selected: LocalDate,
     data: CalendarData,
+    cycle: CycleTracking,
     onAdd: (LocalDate, Int) -> Unit,
     onDay: (LocalDate) -> Unit,
     onEdit: (CalendarEvent) -> Unit,
@@ -59,6 +65,8 @@ internal fun HourlySchedule(
 ) {
     val week = dates.size > 1
     val byDate = remember(data.events, dates) { dates.associateWith(data::eventsOn) }
+    val allDayByDate = remember(byDate) { byDate.mapValues { (_, events) -> events.filter(CalendarEvent::allDay) } }
+    val timedByDate = remember(byDate) { byDate.mapValues { (_, events) -> events.filterNot(CalendarEvent::allDay) } }
     val density = LocalDensity.current
     val fontScale = density.fontScale.coerceIn(1f, 2f)
     val hourHeight = with(density) { (56.dp * fontScale).roundToPx().toDp() }
@@ -95,11 +103,50 @@ internal fun HourlySchedule(
                         Row(Modifier.weight(1f).horizontalScroll(horizontal)) {
                             for (day in dates) {
                                 Box(Modifier.width(dayWidth)) {
-                                    ScheduleDayHeading(day, day == selected, headerHeight) { onDay(day) }
+                                    ScheduleDayHeading(day, day == selected, cycle.statusOn(day), headerHeight) { onDay(day) }
                                 }
                             }
                         }
                     }
+                }
+                if (allDayByDate.values.any { it.isNotEmpty() }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.event_all_day),
+                            modifier = Modifier.width(timeWidth).padding(horizontal = 3.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (week) {
+                            Row(Modifier.weight(1f).horizontalScroll(horizontal)) {
+                                for (day in dates) {
+                                    val events = allDayByDate[day].orEmpty()
+                                    Column(Modifier.width(dayWidth).padding(2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        for (event in events.take(2)) {
+                                            AllDayEventChip(event, data, onEdit, Modifier.fillMaxWidth())
+                                        }
+                                        if (events.size > 2) {
+                                            val extra = events.size - 2
+                                            val extraLabel = pluralStringResource(R.plurals.widget_more_events, extra, extra)
+                                            Text("+$extra", Modifier.fillMaxWidth()
+                                                .clickable { onDay(day) }.padding(4.dp)
+                                                .semantics { contentDescription = extraLabel },
+                                                style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for (event in allDayByDate[selected].orEmpty()) {
+                                    AllDayEventChip(event, data, onEdit, Modifier.widthIn(max = viewport))
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider()
                 }
                 Row(if (scrollWithin) Modifier.verticalScroll(vertical) else Modifier) {
                     Column(Modifier.width(timeWidth)) {
@@ -118,7 +165,7 @@ internal fun HourlySchedule(
                     Row(Modifier.weight(1f).horizontalScroll(horizontal)) {
                         for (day in dates) {
                             Box(Modifier.width(dayWidth)) {
-                                ScheduleDay(day, dayWidth, hourHeight, byDate[day].orEmpty(), data, onAdd, onEdit)
+                                ScheduleDay(day, dayWidth, hourHeight, timedByDate[day].orEmpty(), data, onAdd, onEdit)
                             }
                         }
                     }
@@ -129,7 +176,26 @@ internal fun HourlySchedule(
 }
 
 @Composable
-private fun ScheduleDayHeading(day: LocalDate, selected: Boolean, height: Dp, onClick: () -> Unit) {
+private fun AllDayEventChip(
+    event: CalendarEvent, data: CalendarData, onEdit: (CalendarEvent) -> Unit, modifier: Modifier
+) {
+    val palette = MaterialTheme.colorScheme.forCalendar(data.group(event.groupId))
+    Surface(
+        modifier = modifier.clickable(role = Role.Button) { onEdit(event) },
+        color = palette.container,
+        contentColor = palette.onContainer,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Box(Modifier.heightIn(min = 32.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+            contentAlignment = Alignment.CenterStart) {
+            Text(event.displayTitle, style = MaterialTheme.typography.labelMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ScheduleDayHeading(day: LocalDate, selected: Boolean, cycle: CycleStatus?, height: Dp, onClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val dayText = day.format(DateTimeFormatter.ofPattern("EEE", locale))
     val number = day.format(DateTimeFormatter.ofPattern("d", locale))
@@ -145,7 +211,10 @@ private fun ScheduleDayHeading(day: LocalDate, selected: Boolean, height: Dp, on
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(dayText, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-            Text(number, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(number, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                if (cycle != null) CycleIndicator(cycle)
+            }
         }
     }
 }

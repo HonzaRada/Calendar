@@ -1,11 +1,13 @@
 package cz.honza.mycalendar.ui
 
 import android.Manifest
+import android.appwidget.AppWidgetProvider
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +64,9 @@ import cz.honza.mycalendar.data.CalendarGroup
 import cz.honza.mycalendar.data.CalendarRepository
 import cz.honza.mycalendar.data.SyncConnection
 import cz.honza.mycalendar.data.SyncStatus
+import cz.honza.mycalendar.widget.CalendarWidget
+import cz.honza.mycalendar.widget.MonthWidget
+import cz.honza.mycalendar.widget.TimelineWidget
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,12 +108,15 @@ internal fun CalendarSettings(
     groups: List<CalendarGroup>,
     onDismiss: () -> Unit,
     onEditGroup: (String?) -> Unit,
-    onSync: () -> Unit,
-    onWidget: () -> Unit,
-    onTimelineWidget: () -> Unit
+    onSync: () -> Unit
 ) {
     val theme by repository.themeMode.collectAsState()
     val context = LocalContext.current
+    fun pinWidget(provider: Class<out AppWidgetProvider>) {
+        if (!CalendarWidget.requestPin(context, provider)) {
+            Toast.makeText(context, R.string.widget_launcher_hint, Toast.LENGTH_LONG).show()
+        }
+    }
     SettingsPage(stringResource(R.string.settings), onDismiss) {
         Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.titleMedium)
         Column(Modifier.fillMaxWidth().selectableGroup()) {
@@ -145,8 +153,9 @@ internal fun CalendarSettings(
         }
         HorizontalDivider()
         TextButton(onClick = onSync) { Text(stringResource(R.string.sync_title)) }
-        TextButton(onClick = onWidget) { Text(stringResource(R.string.pin_widget)) }
-        TextButton(onClick = onTimelineWidget) { Text(stringResource(R.string.pin_timeline_widget)) }
+        TextButton(onClick = { pinWidget(CalendarWidget::class.java) }) { Text(stringResource(R.string.pin_widget)) }
+        TextButton(onClick = { pinWidget(TimelineWidget::class.java) }) { Text(stringResource(R.string.pin_timeline_widget)) }
+        TextButton(onClick = { pinWidget(MonthWidget::class.java) }) { Text(stringResource(R.string.pin_month_widget)) }
     }
 }
 

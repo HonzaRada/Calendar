@@ -2,6 +2,7 @@ package cz.honza.mycalendar.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cz.honza.mycalendar.R
@@ -80,6 +83,7 @@ internal fun EventEditor(
     var day by rememberSaveable { mutableLongStateOf((event?.date ?: defaultDate).toEpochDay()) }
     var start by rememberSaveable { mutableIntStateOf(event?.start ?: defaultStart) }
     var end by rememberSaveable { mutableIntStateOf(event?.end ?: (defaultStart + 60).coerceAtMost(1440)) }
+    var allDay by rememberSaveable { mutableStateOf(event?.allDay == true) }
     var groupId by rememberSaveable { mutableStateOf(event?.groupId ?: "other") }
     var sticker by rememberSaveable { mutableStateOf(event?.sticker.orEmpty()) }
     var repeat by rememberSaveable { mutableStateOf(event?.repeat ?: RepeatRule.NONE) }
@@ -148,17 +152,27 @@ internal fun EventEditor(
                 OutlinedButton(onClick = { showDatePicker = true }) {
                     Text(stringResource(R.string.event_date, formattedDate))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EventTimeButton(EventTimeField.START, start, Modifier.weight(1f)) {
-                        timeField = EventTimeField.START
-                    }
-                    EventTimeButton(EventTimeField.END, end, Modifier.weight(1f)) {
-                        timeField = EventTimeField.END
-                    }
+                Row(
+                    Modifier.fillMaxWidth().toggleable(allDay, role = Role.Switch) { allDay = it },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.event_all_day))
+                    Switch(checked = allDay, onCheckedChange = null)
                 }
-                if (submitted && !validTimes) {
-                    Text(stringResource(R.string.invalid_times), color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall)
+                if (!allDay) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EventTimeButton(EventTimeField.START, start, Modifier.weight(1f)) {
+                            timeField = EventTimeField.START
+                        }
+                        EventTimeButton(EventTimeField.END, end, Modifier.weight(1f)) {
+                            timeField = EventTimeField.END
+                        }
+                    }
+                    if (submitted && !validTimes) {
+                        Text(stringResource(R.string.invalid_times), color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 Text(stringResource(R.string.repeat_title), style = MaterialTheme.typography.labelLarge)
                 RepeatSelector(repeat) { repeat = it }
@@ -166,6 +180,9 @@ internal fun EventEditor(
                     Text(stringResource(R.string.edit_series_hint), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(stringResource(R.string.event_reminders), style = MaterialTheme.typography.labelLarge)
+                if (allDay) {
+                    Text(stringResource(R.string.all_day_reminder_time), style = MaterialTheme.typography.bodySmall)
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (lead in reminderOffsets) {
                         val label = when (lead) {
@@ -206,9 +223,11 @@ internal fun EventEditor(
         confirmButton = {
             TextButton(onClick = {
                 submitted = true
-                if (title.isNotBlank() && validTimes) {
-                    onSave(CalendarEvent(id, date, start, end, title.trim(), group.id, sticker.trim(),
-                        repeat, reminders.sorted(), event?.zone ?: ZoneId.systemDefault().id))
+                if (title.isNotBlank() && (allDay || validTimes)) {
+                    val savedStart = if (validTimes) start else defaultStart
+                    val savedEnd = if (validTimes) end else (defaultStart + 60).coerceAtMost(1440)
+                    onSave(CalendarEvent(id, date, savedStart, savedEnd, title.trim(), group.id, sticker.trim(),
+                        repeat, reminders.sorted(), event?.zone ?: ZoneId.systemDefault().id, allDay))
                 }
             }) { Text(stringResource(R.string.save)) }
         },

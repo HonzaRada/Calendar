@@ -7,6 +7,15 @@
     <string name="today">Today</string>
     <string name="view_day">Day</string>
     <string name="view_week">Week</string>
+    <string name="view_month">Month</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="cycle_title">Cycle</string>
+    <string name="cycle_start">Period starts</string>
+    <string name="cycle_end">Period ends</string>
+    <string name="cycle_start_end">Period starts and ends</string>
+    <string name="cycle_day">Period day</string>
+    <string name="cycle_local">Mark the start or end for this date. Cycle entries are kept on this device.</string>
     <string name="week_heading">Week overview</string>
     <string name="date_range" translatable="false">%1$s – %2$s</string>
     <string name="day_note">Note for the day</string>
@@ -23,6 +32,8 @@
     <string name="select_date">Select date</string>
     <string name="event_start">Start</string>
     <string name="event_end">End</string>
+    <string name="event_all_day">All day</string>
+    <string name="all_day_reminder_time">All-day reminders are relative to 9:00 AM.</string>
     <string name="event_time_hours">Hours</string>
     <string name="event_time_minutes">Minutes</string>
     <string name="event_time_confirm">Set time</string>
@@ -63,11 +74,14 @@
     <string name="sync_invalid_settings">Enter a valid server address and a secret key of at least 32 characters.</string>
     <string name="pin_widget">Add today’s overview widget</string>
     <string name="pin_timeline_widget">Add day timeline widget</string>
+    <string name="pin_month_widget">Add month overview widget</string>
     <string name="widget_launcher_hint">Open the widget picker from your home screen and select My calendar.</string>
     <string name="widget_summary_name">Today’s overview</string>
     <string name="widget_description">Today’s events and note</string>
     <string name="widget_timeline_name">Day timeline</string>
     <string name="widget_timeline_description">Scroll through today’s schedule hour by hour</string>
+    <string name="widget_month_name">Month overview</string>
+    <string name="widget_month_description">The current month with events in each day</string>
     <string name="widget_date">Today · %1$s</string>
     <string name="widget_no_events">No events today</string>
     <string name="widget_preview_day">Today</string>

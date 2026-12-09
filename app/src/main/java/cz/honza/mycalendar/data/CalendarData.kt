@@ -43,6 +43,7 @@ internal enum class RepeatRule(val label: Int) {
 }
 
 internal val reminderOffsets = listOf(0, 5, 10, 15, 30, 60, 1440)
+internal const val ALL_DAY_REMINDER_MINUTE = 9 * 60
 
 internal data class CalendarEvent(
     val id: String,
@@ -54,7 +55,8 @@ internal data class CalendarEvent(
     val sticker: String = "",
     val repeat: RepeatRule = RepeatRule.NONE,
     val reminders: List<Int> = emptyList(),
-    val zone: String? = null
+    val zone: String? = null,
+    val allDay: Boolean = false
 ) {
     val displayTitle: String
         get() = if (sticker.isEmpty()) title else "$sticker $title"
@@ -91,11 +93,18 @@ internal data class CalendarData(
     fun eventsOn(day: LocalDate): List<CalendarEvent> = events.asSequence()
         .filter { it.firstOccurrenceOnOrAfter(day) == day }
         .map { if (it.date == day) it else it.copy(date = day) }
-        .sortedWith(compareBy(CalendarEvent::start, CalendarEvent::id))
+        .sortedWith(compareByDescending(CalendarEvent::allDay).thenBy(CalendarEvent::start).thenBy(CalendarEvent::id))
         .toList()
 }
 
 internal fun LocalDate.weekStart(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+internal fun YearMonth.calendarWeeks(): List<List<LocalDate>> {
+    val first = atDay(1).weekStart()
+    val last = atEndOfMonth().weekStart()
+    val weeks = (last.toEpochDay() - first.toEpochDay()).toInt() / 7 + 1
+    return List(weeks) { week -> List(7) { first.plusDays((week * 7 + it).toLong()) } }
+}
 
 internal fun clockText(minutes: Int): String =
     String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
@@ -105,6 +114,7 @@ internal fun CalendarEvent.toJson(): JSONObject = JSONObject()
     .put("title", title).put("group", groupId).put("sticker", sticker)
     .put("repeat", repeat.name).put("reminders", JSONArray(reminders))
     .put("zone", zone ?: JSONObject.NULL)
+    .apply { if (allDay) put("allDay", true) }
 
 internal fun eventFromJson(id: String, value: JSONObject): CalendarEvent {
     val date = LocalDate.parse(value.getString("date"))
@@ -117,5 +127,5 @@ internal fun eventFromJson(id: String, value: JSONObject): CalendarEvent {
     }.orEmpty()
     val zone = value.optString("zone").takeIf { runCatching { ZoneId.of(it) }.isSuccess }
     return CalendarEvent(id, date, start, end, value.getString("title"), value.getString("group"),
-        value.optString("sticker"), repeat, reminders, zone)
+        value.optString("sticker"), repeat, reminders, zone, value.optBoolean("allDay"))
 }
